@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Prompt Builder Clone</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --text-color: #f8fafc;
+            --glass-bg: rgba(30, 41, 59, 0.7);
+            --border: rgba(255, 255, 255, 0.1);
+            --primary: #38bdf8;
+        }
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            overflow-x: hidden;
+        }
+        .glass {
+            background: var(--glass-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border);
+            border-radius: 1rem;
+        }
+        .nav-glass {
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+        }
+        .grad-text {
+            background: linear-gradient(to right, #38bdf8, #818cf8);
+            -webkit-background-clip: text;
+            color: transparent;
+        }
+        .btn {
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: none;
+        }
+        .btn-primary { background: #38bdf8; color: #000; }
+        .btn-primary:hover { background: #0ea5e9; }
+        .btn-ghost { background: transparent; color: var(--text-color); border: 1px solid var(--border); }
+        .btn-ghost:hover { background: rgba(255,255,255,0.1); }
+        .btn-green { background: #22c55e; color: #000; }
+        .opt-card {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid var(--border);
+            border-radius: 0.75rem;
+            padding: 1rem;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .opt-card:hover { background: rgba(255,255,255,0.1); }
+        .opt-card.selected {
+            border-color: var(--primary);
+            background: rgba(56, 189, 248, 0.1);
+        }
+        .step-dot {
+            width: 2rem; height: 2rem;
+            display: flex; align-items: center; justify-content: center;
+            border-radius: 50%;
+            font-size: 0.875rem;
+            cursor: pointer;
+            background: rgba(255,255,255,0.1);
+            opacity: 0.5;
+            transition: 0.3s;
+        }
+        .step-dot.active { background: var(--primary); color: #000; opacity: 1; transform: scale(1.1); }
+        .step-dot.done { background: rgba(56, 189, 248, 0.3); opacity: 1; }
+        .progress-track { background: rgba(255,255,255,0.1); height: 4px; border-radius: 2px; overflow: hidden; }
+        .progress-fill { background: var(--primary); height: 100%; transition: width 0.3s; }
+        .form-input {
+            width: 100%; padding: 0.75rem;
+            background: rgba(0,0,0,0.2);
+            border: 1px solid var(--border);
+            border-radius: 0.5rem; color: #fff;
+            outline: none;
+        }
+        .form-input:focus { border-color: var(--primary); }
+        .color-swatch { width: 1.5rem; height: 1.5rem; border-radius: 50%; display: inline-block; }
+        .check-box { font-weight: bold; color: var(--primary); }
+        .prompt-box { background: rgba(0,0,0,0.3); border: 1px solid var(--border); border-radius: 0.75rem; font-family: monospace; font-size: 0.875rem; }
+        .tab-btn { padding: 0.5rem 1rem; background: transparent; color: #aaa; border-radius: 0.5rem; }
+        .tab-btn.active { background: rgba(255,255,255,0.1); color: #fff; }
+        .fade-up { animation: fadeUp 0.3s ease-out; }
+        @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<nav class="sticky top-0 z-50 nav-glass">
+  <div class="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
+    <div class="flex items-center gap-1">
+      <a href="#" class="text-lg font-black grad-text mr-2 shrink-0">🎨 PB Clone</a>
+    </div>
+    <div class="flex items-center gap-2">
+      <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold" style="background:#38bdf8; color:#000;">C</div>
+      <span class="text-sm font-semibold">choke</span>
+    </div>
+  </div>
+</nav>
+
+<div class="max-w-5xl mx-auto px-4 py-6 relative z-10">
+    <div class="progress-track mb-5"><div class="progress-fill" id="progressBar" style="width: 0%;"></div></div>
+    <div class="flex justify-center gap-2 mb-5 flex-wrap" id="stepDots"></div>
+    <div class="glass p-6 md:p-8 fade-up" id="wizardCard"></div>
+    <div class="flex justify-between items-center mt-5 gap-3" id="navButtons">
+      <button onclick="prevStep()" id="btnBack" class="btn btn-ghost" disabled style="opacity: 0.3;">← ย้อนกลับ</button>
+      <button onclick="nextStep()" id="btnNext" class="btn btn-primary">ถัดไป →</button>
+    </div>
+</div>
+
+<div id="previewModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4" style="background:rgba(0,0,0,0.6);backdrop-filter:blur(8px);">
+  <div class="glass p-6 w-full max-w-3xl max-h-[85vh] overflow-y-auto">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-lg font-bold grad-text">📝 Markdown Preview</h3>
+      <div class="flex gap-2">
+        <button onclick="downloadMd()" class="btn btn-sm btn-green">📥 Download .md</button>
+        <button onclick="closePreview()" class="btn btn-sm btn-ghost">✕ ปิด</button>
+      </div>
+    </div>
+    <div id="previewContent" class="prompt-box p-4"></div>
+  </div>
+</div>
+
+<script>
+// Mock Data (ทดแทนการดึงจาก API)
+let OPT = {
+    project_types: [
+        {value: 'website', label: 'Website', description: 'เว็บไซต์ทั่วไป, Portfolio', icon: '🌐'},
+        {value: 'webapp', label: 'Web Application', description: 'ระบบจัดการ, CRUD', icon: '⚙️'},
+        {value: 'mobile', label: 'Mobile App', description: 'PWA, Mobile-first', icon: '📱'}
+    ],
+    audiences: [
+        {value: 'admin', label: 'Admin'}, {value: 'user', label: 'User'}, {value: 'public', label: 'Public'}
+    ],
+    ui_styles: [
+        {value: 'modern', label: 'Modern & Clean'}, {value: 'minimal', label: 'Minimalist'}
+    ],
+    color_themes: [
+        {value: 'blue', label: 'Blue Ocean', color_dark: '#1e3a8a', color_mid: '#3b82f6', color_light: '#bfdbfe'},
+        {value: 'dark', label: 'Dark Mode', color_dark: '#111827', color_mid: '#374151', color_light: '#9ca3af'}
+    ],
+    auth_types: [{value: 'none', label: 'ไม่มี Login'}, {value: 'jwt', label: 'JWT / Email & Pass'}],
+    features: [{value: 'crud', label: 'ระบบจัดการข้อมูล'}, {value: 'export', label: 'Export Data'}],
+    workflows: [{value: 'none', label: 'ไม่มี'}, {value: 'approve', label: 'ระบบอนุมัติ'}],
+    notifications: [{value: 'line', label: 'LINE Notify'}, {value: 'email', label: 'Email'}],
+    tech_stacks: [{value: 'react', label: 'React / Next.js'}, {value: 'php', label: 'PHP / Laravel'}],
+    ui_extras: [{value: 'darkmode', label: 'Dark Mode Toggle'}, {value: 'chart', label: 'Chart.js'}],
+    responsive_options: [{value: 'desktop', label: 'Desktop'}, {value: 'mobile', label: 'Mobile'}],
+    deliverables: [{value: 'folder-structure', label: 'Folder Structure'}, {value: 'db-schema', label: 'Database Schema'}]
+};
+
+let step = 0, resultMode = false;
+let FD = { project_type:'', project_name:'', audiences:[], ui_style:'', color_theme:'', auth_type:'', features:[], workflow:'', notifications:[], tech_stacks:[], ui_extras:[], responsive:[], deliverables:[], extras_text:'' };
+
+const STEPS = [
+  {id:'project_type',  label:'ประเภทโปรเจค', icon:'🎯', q:'คุณต้องการสร้างอะไร?', type:'select', ok:'project_types'},
+  {id:'project_name',  label:'ชื่อโปรเจค',  icon:'📝', q:'โปรเจคนี้ชื่ออะไร? เกี่ยวกับอะไร?', type:'text', ph:'เช่น ระบบจัดการสต็อกสินค้า'},
+  {id:'audiences',     label:'กลุ่มผู้ใช้', icon:'👥', q:'กลุ่มผู้ใช้งานหลักคือใคร?', type:'multi', ok:'audiences'},
+  {id:'ui_style',      label:'UI Style',    icon:'🎨', q:'ต้องการ Style แบบไหน?', type:'select', ok:'ui_styles'},
+  {id:'color_theme',   label:'โทนสี',      icon:'🎭', q:'ต้องการโทนสีหลักแบบไหน?', type:'color', ok:'color_themes'},
+  {id:'auth_type',     label:'ระบบสิทธิ์', icon:'🔐', q:'ต้องการระบบ Login แบบไหน?', type:'select', ok:'auth_types'},
+  {id:'features',      label:'ฟีเจอร์',    icon:'🧩', q:'ต้องการฟีเจอร์อะไรบ้าง?', type:'multi', ok:'features'},
+  {id:'workflow',      label:'Workflow',    icon:'🔄', q:'มี Workflow ไหม?', type:'select', ok:'workflows'},
+  {id:'notifications', label:'แจ้งเตือน',  icon:'🔔', q:'ต้องการระบบแจ้งเตือนไหม?', type:'multi', ok:'notifications'},
+  {id:'tech_stacks',   label:'Tech Stack',  icon:'🛠️', q:'ใช้ Tech Stack อะไร?', type:'multi', ok:'tech_stacks'},
+  {id:'ui_extras',     label:'UI Components',icon:'✨', q:'ต้องการ UI พิเศษอะไรไหม?', type:'multi', ok:'ui_extras'},
+  {id:'responsive',    label:'Responsive',  icon:'📱', q:'รองรับอุปกรณ์ไหนบ้าง?', type:'multi', ok:'responsive_options'},
+  {id:'deliverables',  label:'Deliverables',icon:'📦', q:'ต้องการ Output อะไรบ้าง?', type:'multi', ok:'deliverables'},
+  {id:'extras_text',   label:'รายละเอียดเพิ่ม',icon:'💡', q:'มีรายละเอียดเพิ่มเติมไหม?', type:'textarea'}
+];
+
+// Helper Functions
+const escAttr = str => String(str).replace(/"/g, '&quot;');
+const escSafe = str => String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const mdToHtml = md => md.replace(/\n/g, '<br>').replace(/\*\*(.*?)\*\*/g, '<b>$1</b>').replace(/## (.*?)\<br\>/g, '<h2 class="text-xl font-bold mt-4 text-[#38bdf8]">$1</h2>');
+const showToast = msg => alert(msg);
+
+document.addEventListener('DOMContentLoaded', render);
+
+function render() {
+  if (resultMode) return renderResult();
+  const s = STEPS[step];
+  document.getElementById('progressBar').style.width = ((step+1)/STEPS.length)*100 + '%';
+
+  let dots = '';
+  STEPS.forEach((st,i) => {
+    const c = i===step?'active':(i<step?'done':'');
+    dots += `<div class="step-dot ${c}" onclick="goTo(${i})" title="${st.label}">${st.icon}</div>`;
+  });
+  document.getElementById('stepDots').innerHTML = dots;
+
+  const opts = s.ok ? (OPT[s.ok]||[]) : [];
+  let html = `<div class="flex items-center gap-3 mb-6">
+      <div class="text-3xl">${s.icon}</div>
+      <div><div class="text-xs opacity-50">ขั้นตอนที่ ${step+1} / ${STEPS.length}</div>
+      <div class="text-xl font-bold">${s.q}</div></div></div>`;
+
+  if (s.type==='select' || s.type==='multi') {
+    html += '<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">';
+    opts.forEach(o => {
+      const isMulti = s.type==='multi';
+      const arr = FD[s.id]||[];
+      const sel = isMulti ? arr.includes(o.value) : FD[s.id]===o.value;
+      const fn = isMulti ? `toggle('${s.id}','${o.value}')` : `pick('${s.id}','${o.value}')`;
+      html += `<div class="opt-card ${sel?'selected':''} flex items-center gap-3" onclick="${fn}">
+        <span class="text-2xl">${o.icon||'✨'}</span>
+        <div class="flex-1">
+            <div class="font-bold">${o.label}</div>
+            ${o.description?`<div class="text-xs opacity-50">${o.description}</div>`:''}
+        </div>
+        ${isMulti ? `<div class="check-box">${sel?'✓':''}</div>` : ''}
+      </div>`;
+    });
+    html += '</div>';
+  } else if (s.type==='color') {
+    html += '<div class="grid grid-cols-2 gap-3">';
+    opts.forEach(o => {
+      const sel = FD[s.id]===o.value?'selected':'';
+      html += `<div class="opt-card ${sel} text-center" onclick="pick('${s.id}','${o.value}')">
+        <div class="flex justify-center gap-1 mb-2">
+          <span class="color-swatch" style="background:${o.color_dark}"></span>
+          <span class="color-swatch" style="background:${o.color_mid}"></span>
+          <span class="color-swatch" style="background:${o.color_light}"></span>
+        </div><div class="text-sm font-bold">${o.label}</div></div>`;
+    });
+    html += '</div>';
+  } else if (s.type==='text') {
+    html += `<input type="text" class="form-input" placeholder="${s.ph||''}" value="${escAttr(FD[s.id]||'')}" oninput="FD['${s.id}']=this.value">`;
+  } else if (s.type==='textarea') {
+    html += `<textarea class="form-input" rows="4" placeholder="${s.ph||''}" oninput="FD['${s.id}']=this.value">${escAttr(FD[s.id]||'')}</textarea>`;
+  }
+
+  document.getElementById('wizardCard').innerHTML = html;
+  document.getElementById('btnBack').disabled = step===0;
+  document.getElementById('btnBack').style.opacity = step===0?'0.3':'1';
+  document.getElementById('btnNext').textContent = step===STEPS.length-1?'🎉 สร้าง Prompt':'ถัดไป →';
+  document.getElementById('btnNext').onclick = nextStep;
+}
+
+function renderResult() {
+  resultMode = true;
+  const prompt = genPrompt();
+  document.getElementById('wizardCard').innerHTML = `
+    <h2 class="text-xl font-bold grad-text mb-4">✨ Prompt พร้อมใช้งาน!</h2>
+    <div class="flex gap-2 mb-4">
+      <button class="tab-btn active" id="tabRaw" onclick="showRaw()">📄 Raw</button>
+      <button class="tab-btn" id="tabPrev" onclick="showPrev()">👁️ Preview</button>
+    </div>
+    <div class="prompt-box p-4 whitespace-pre-wrap" id="rawBox">${escSafe(prompt)}</div>
+    <div class="prompt-box p-4 hidden" id="prevBox">${mdToHtml(prompt)}</div>
+  `;
+  document.getElementById('btnBack').textContent = '← กลับแก้ไข';
+  document.getElementById('btnBack').disabled = false;
+  document.getElementById('btnBack').style.opacity = '1';
+  document.getElementById('btnNext').textContent = '📋 Copy Prompt';
+  document.getElementById('btnNext').onclick = copyPrompt;
+}
+
+function showRaw() { document.getElementById('rawBox').classList.remove('hidden'); document.getElementById('prevBox').classList.add('hidden'); document.getElementById('tabRaw').classList.add('active'); document.getElementById('tabPrev').classList.remove('active'); }
+function showPrev() { document.getElementById('rawBox').classList.add('hidden'); document.getElementById('prevBox').classList.remove('hidden'); document.getElementById('tabRaw').classList.remove('active'); document.getElementById('tabPrev').classList.add('active'); }
+
+function genPrompt() {
+  const f = (k,v) => { const i = (OPT[k]||[]).find(o=>o.value===v); return i ? i.label : v; };
+  let p = `# 🎯 AI Development Prompt\n\n`;
+  p += `## 📌 ประเภทโปรเจค\n${f('project_types',FD.project_type) || 'ไม่ได้ระบุ'}\n\n`;
+  p += `## 📝 ชื่อ/รายละเอียด\n${FD.project_name || 'ไม่ได้ระบุ'}\n\n`;
+  if(FD.features.length) p += `## 🧩 ฟีเจอร์หลัก\n${FD.features.map(v=>`- ${f('features',v)}`).join('\n')}\n\n`;
+  if(FD.extras_text) p += `## 💡 เพิ่มเติม\n${FD.extras_text}\n\n`;
+  p += `---\n**คำสั่ง:** กรุณาสร้างระบบตามรายละเอียดด้านบน`;
+  return p;
+}
+
+function pick(field,val) { FD[field]=val; render(); }
+function toggle(field,val) { const a = FD[field]||[]; const i = a.indexOf(val); if(i>=0) a.splice(i,1); else a.push(val); FD[field]=a; render(); }
+function nextStep() { if(resultMode) copyPrompt(); else if(step<STEPS.length-1) { step++; render(); } else renderResult(); }
+function prevStep() { if(resultMode) { resultMode=false; step=STEPS.length-1; render(); } else if(step>0) { step--; render(); } }
+function goTo(i) { if(resultMode) resultMode=false; step=i; render(); }
+
+async function copyPrompt() {
+  try { await navigator.clipboard.writeText(genPrompt()); showToast('📋 คัดลอกสำเร็จ!'); } catch(e) { showToast('ไม่สามารถคัดลอกได้'); }
+}
+function downloadMd() {
+  const blob = new Blob(["\uFEFF"+genPrompt()], {type:'text/markdown;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'prompt.md';
+  a.click();
+}
+function closePreview() { document.getElementById('previewModal').classList.add('hidden'); }
+</script>
+</body>
+</html>
